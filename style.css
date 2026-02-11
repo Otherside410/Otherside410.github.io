@@ -1,0 +1,29 @@
+body {
+    background-color: #1a1b26; /* Un gris/bleu foncé style Tokyo Night */
+    color: #c0caf5;
+    font-family: 'Courier New', Courier, monospace;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    margin: 0;
+}
+
+.terminal-container {
+    border: 2px solid #7aa2f7;
+    padding: 2rem;
+    border-radius: 10px;
+    box-shadow: 0 0 20px rgba(122, 162, 247, 0.2);
+}
+
+h1 { color: #bb9af7; }
+
+.blink {
+    animation: blinker 1s linear infinite;
+    font-weight: bold;
+    color: #7aa2f7;
+}
+
+@keyframes blinker {
+    50% { opacity: 0; }
+}
