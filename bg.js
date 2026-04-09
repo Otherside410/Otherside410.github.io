@@ -1,215 +1,113 @@
 const canvas = document.getElementById('bg-canvas');
-const ctx    = canvas.getContext('2d');
+const ctx = canvas.getContext('2d');
 
 let W, H;
-let buildings = [];
-let particles = [];
+let layerFar = [], layerMid = [], layerNear = [];
 
-// Night City color palette
-const NEON = ['#ff0090', '#00fff9', '#bf00ff', '#ff6600', '#fff700'];
+function rand(a, b) { return a + Math.random() * (b - a); }
 
-// ── Helpers ──────────────────────────────────────────────
-
-function rand(min, max) { return min + Math.random() * (max - min); }
-function pick(arr)       { return arr[Math.floor(Math.random() * arr.length)]; }
-
-// ── Buildings ────────────────────────────────────────────
-
-function makeSkyline(layerCount, opts) {
+function makeLayer(count, minH, maxH, minW, maxW) {
     const list = [];
     let x = 0;
-    while (x < W + opts.maxW) {
-        const w = rand(opts.minW, opts.maxW);
-        const h = rand(opts.minH, opts.maxH);
-        const y = H - h;
-
-        // Windows
-        const wins = [];
-        if (opts.windows) {
-            const cols = Math.floor(w / 10);
-            const rows = Math.floor(h / 14);
-            for (let c = 0; c < cols; c++) {
-                for (let r = 0; r < rows; r++) {
-                    if (Math.random() < 0.35) {
-                        wins.push({
-                            x: x + 4 + c * 10,
-                            y: y + 6 + r * 14,
-                            color: Math.random() < 0.15 ? pick(NEON) : `rgba(255,220,180,${rand(0.3,0.7)})`,
-                            neon: Math.random() < 0.15,
-                        });
-                    }
-                }
-            }
-        }
-
-        // Rooftop antenna / sign
-        const hasSign = opts.signs && Math.random() < 0.3;
-        const signColor = pick(NEON);
-
-        list.push({ x, y, w, h, wins, hasSign, signColor, layer: layerCount });
-        x += w - rand(0, opts.overlap || 0);
+    while (x < W + maxW) {
+        const w = rand(minW, maxW);
+        const h = rand(minH, maxH);
+        list.push({ x, y: H - h, w, h });
+        x += w + rand(1, 4);
     }
     return list;
 }
 
-function initScene() {
+function init() {
     W = canvas.width  = window.innerWidth;
     H = canvas.height = window.innerHeight;
 
-    // 3 layers: far (small), mid, near (tall)
-    buildings = [
-        ...makeSkyline(0, { minW: 20, maxW: 55,  minH: H * 0.10, maxH: H * 0.22, windows: false, signs: false }),
-        ...makeSkyline(1, { minW: 35, maxW: 90,  minH: H * 0.22, maxH: H * 0.42, windows: true,  signs: true,  overlap: 10 }),
-        ...makeSkyline(2, { minW: 60, maxW: 140, minH: H * 0.35, maxH: H * 0.62, windows: true,  signs: true,  overlap: 20 }),
-    ];
+    layerFar  = makeLayer(0, H * 0.12, H * 0.22, 18, 45);
+    layerMid  = makeLayer(0, H * 0.25, H * 0.45, 35, 80);
+    layerNear = makeLayer(0, H * 0.40, H * 0.65, 55, 130);
 
-    // Floating dust particles
-    particles = Array.from({ length: 80 }, () => ({
-        x:     rand(0, W),
-        y:     rand(0, H),
-        r:     rand(0.5, 2),
-        speed: rand(0.1, 0.4),
-        alpha: rand(0.05, 0.3),
-        color: pick(NEON),
-    }));
+    draw();
 }
 
-// ── Draw ─────────────────────────────────────────────────
+function draw() {
+    ctx.clearRect(0, 0, W, H);
 
-function drawSky() {
-    // Deep dark sky — black at top, dark purple at horizon
-    const sky = ctx.createLinearGradient(0, 0, 0, H * 0.75);
-    sky.addColorStop(0,   '#000008');
-    sky.addColorStop(0.5, '#08001a');
-    sky.addColorStop(1,   '#1a0030');
+    // ── Sky gradient ──
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0,    '#000008');
+    sky.addColorStop(0.65, '#0d0020');
+    sky.addColorStop(1,    '#1a0035');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
-}
 
-function drawHorizonGlow() {
-    // Neon city glow bleeding up from horizon
-    const glows = [
-        { color: '#ff0090', x: W * 0.25, r: W * 0.35 },
-        { color: '#00fff9', x: W * 0.65, r: W * 0.30 },
-        { color: '#bf00ff', x: W * 0.80, r: W * 0.25 },
-        { color: '#ff6600', x: W * 0.10, r: W * 0.20 },
-    ];
-
-    glows.forEach(g => {
-        const grad = ctx.createRadialGradient(g.x, H, 0, g.x, H, g.r);
-        grad.addColorStop(0,   hexAlpha(g.color, 0.18));
-        grad.addColorStop(0.5, hexAlpha(g.color, 0.06));
-        grad.addColorStop(1,   'transparent');
+    // ── Horizon glow ──
+    [
+        { x: W * 0.20, color: '#ff0090', r: W * 0.40 },
+        { x: W * 0.60, color: '#00fff9', r: W * 0.35 },
+        { x: W * 0.85, color: '#bf00ff', r: W * 0.28 },
+    ].forEach(g => {
+        const grad = ctx.createRadialGradient(g.x, H, 20, g.x, H, g.r);
+        grad.addColorStop(0,   hexA(g.color, 0.22));
+        grad.addColorStop(0.5, hexA(g.color, 0.07));
+        grad.addColorStop(1,   hexA(g.color, 0));
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, W, H);
     });
-}
 
-function drawBuildings() {
-    // Sort by layer so far ones render first
-    const sorted = [...buildings].sort((a, b) => a.layer - b.layer);
+    // ── Building layers ──
+    drawLayer(layerFar,  'rgba(6,2,18,0.75)',   false);
+    drawLayer(layerMid,  'rgba(4,1,14,0.88)',   true);
+    drawLayer(layerNear, 'rgba(2,0,10,0.97)',   true);
 
-    sorted.forEach(b => {
-        const darkness = [0.85, 0.72, 0.60][b.layer];
-
-        // Building body
-        ctx.fillStyle = `rgba(4, 2, 12, ${darkness})`;
-        ctx.fillRect(b.x, b.y, b.w, b.h);
-
-        // Subtle edge highlight (neon light spill)
-        ctx.strokeStyle = `rgba(191, 0, 255, 0.08)`;
-        ctx.lineWidth   = 1;
-        ctx.strokeRect(b.x, b.y, b.w, b.h);
-
-        // Windows
-        if (b.wins) {
-            b.wins.forEach(win => {
-                if (win.neon) {
-                    ctx.shadowColor = win.color;
-                    ctx.shadowBlur  = 6;
-                }
-                ctx.fillStyle = win.color;
-                ctx.fillRect(win.x, win.y, 5, 7);
-                ctx.shadowBlur = 0;
-            });
-        }
-
-        // Rooftop neon sign / antenna
-        if (b.hasSign) {
-            const sx = b.x + b.w / 2;
-            const sy = b.y;
-
-            ctx.strokeStyle  = b.signColor;
-            ctx.lineWidth    = 2;
-            ctx.shadowColor  = b.signColor;
-            ctx.shadowBlur   = 10;
-
-            ctx.beginPath();
-            ctx.moveTo(sx, sy);
-            ctx.lineTo(sx, sy - rand(10, 30));
-            ctx.stroke();
-
-            // Blinking dot at top
-            ctx.fillStyle   = b.signColor;
-            ctx.beginPath();
-            ctx.arc(sx, sy - 12, 2, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.shadowBlur  = 0;
-        }
-    });
-}
-
-function drawFog() {
-    // Low-lying fog / atmospheric haze
-    const fog = ctx.createLinearGradient(0, H * 0.5, 0, H);
-    fog.addColorStop(0,   'transparent');
-    fog.addColorStop(0.6, 'rgba(20, 0, 40, 0.25)');
-    fog.addColorStop(1,   'rgba(10, 0, 20, 0.55)');
+    // ── Ground fog ──
+    const fog = ctx.createLinearGradient(0, H * 0.7, 0, H);
+    fog.addColorStop(0, 'transparent');
+    fog.addColorStop(1, 'rgba(10,0,25,0.7)');
     ctx.fillStyle = fog;
     ctx.fillRect(0, 0, W, H);
 }
 
-function drawParticles() {
-    particles.forEach(p => {
-        ctx.globalAlpha  = p.alpha;
-        ctx.fillStyle    = p.color;
-        ctx.shadowColor  = p.color;
-        ctx.shadowBlur   = 4;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
+function drawLayer(layer, fillColor, drawWindows) {
+    layer.forEach(b => {
+        // Solid silhouette
+        ctx.fillStyle = fillColor;
+        ctx.fillRect(b.x, b.y, b.w, b.h);
 
-        p.y -= p.speed;
-        if (p.y < 0) { p.y = H; p.x = rand(0, W); }
+        if (!drawWindows) return;
+
+        // Sparse windows — warm yellow, very few neon
+        const cols = Math.max(1, Math.floor(b.w / 12));
+        const rows = Math.max(1, Math.floor(b.h / 18));
+
+        for (let c = 0; c < cols; c++) {
+            for (let r = 0; r < rows; r++) {
+                if (Math.random() > 0.18) continue; // only 18% lit
+
+                const wx = b.x + 4 + c * 12;
+                const wy = b.y + 8 + r * 18;
+                const isNeon = Math.random() < 0.06; // 6% neon
+                const color  = isNeon
+                    ? ['#ff0090','#00fff9','#bf00ff'][Math.floor(Math.random()*3)]
+                    : `rgba(255, ${180 + Math.random()*60|0}, ${80 + Math.random()*60|0}, ${rand(0.4,0.75)})`;
+
+                if (isNeon) {
+                    ctx.shadowColor = color;
+                    ctx.shadowBlur  = 8;
+                }
+                ctx.fillStyle = color;
+                ctx.fillRect(wx, wy, 4, 6);
+                ctx.shadowBlur = 0;
+            }
+        }
     });
-    ctx.globalAlpha = 1;
-    ctx.shadowBlur  = 0;
 }
 
-// ── Render loop ───────────────────────────────────────────
-
-function render() {
-    ctx.clearRect(0, 0, W, H);
-    drawSky();
-    drawHorizonGlow();
-    drawBuildings();
-    drawFog();
-    drawParticles();
-    requestAnimationFrame(render);
-}
-
-// ── Hex → rgba helper ─────────────────────────────────────
-
-function hexAlpha(hex, a) {
-    const r = parseInt(hex.slice(1,3),16);
-    const g = parseInt(hex.slice(3,5),16);
-    const b = parseInt(hex.slice(5,7),16);
+function hexA(hex, a) {
+    const r = parseInt(hex.slice(1,3), 16);
+    const g = parseInt(hex.slice(3,5), 16);
+    const b = parseInt(hex.slice(5,7), 16);
     return `rgba(${r},${g},${b},${a})`;
 }
 
-// ── Init ──────────────────────────────────────────────────
-
-initScene();
-render();
-window.addEventListener('resize', initScene);
+init();
+window.addEventListener('resize', init);

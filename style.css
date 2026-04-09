@@ -54,6 +54,8 @@ body {
 
 /* ── Terminal window ────────────────────────────────────── */
 .terminal-container {
+    position: relative;
+    z-index: 10;
     width: 100%;
     max-width: 900px;
     border: 1px solid var(--border);
